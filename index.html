@@ -711,8 +711,33 @@ function fromCloud(name, d){
   }
 }
 let wsTry = 0;
-function connectCloud(user, key){
-  const ws = new WebSocket(`wss://api.tik.tools?uniqueId=${encodeURIComponent(user)}&apiKey=${encodeURIComponent(key)}`);
+// 1º tenta gerar um token JWT (jeito recomendado pra navegador); se falhar, usa a chave direto
+let authMode = 'jwt';
+async function getJwt(user, key){
+  const res = await fetch(`https://api.tik.tools/authentication/jwt?apiKey=${encodeURIComponent(key)}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': key },
+    body: JSON.stringify({ allowed_creators: [user], expire_after: 86400, max_websockets: 1 }),
+  });
+  const txt = await res.text(); let j = null; try { j = JSON.parse(txt); } catch {}
+  const token = j?.data?.token || j?.token;
+  if (!res.ok || !token) throw new Error(`HTTP ${res.status} ${(j?.message || j?.error || txt).toString().slice(0, 80)}`);
+  return token;
+}
+async function connectCloud(user, key){
+  key = key.replace(/[\s\u200B-\u200D\uFEFF\u00A0]/g, '');
+  const diag0 = t => { const el = document.getElementById('diag'); if (el) el.textContent = '📡 ' + t; };
+  let url;
+  if (authMode === 'jwt'){
+    try {
+      diag0(`gerando token (chave …${key.slice(-6)})…`);
+      const tok = await getJwt(user, key);
+      url = `wss://api.tik.tools?uniqueId=${encodeURIComponent(user)}&jwtKey=${encodeURIComponent(tok)}`;
+    } catch (err){
+      feed('⚠️ Token: ' + (err.message || err)); authMode = 'key';
+    }
+  }
+  if (!url) url = `wss://api.tik.tools?uniqueId=${encodeURIComponent(user)}&apiKey=${encodeURIComponent(key)}`;
+  const ws = new WebSocket(url);
   let nMsg = 0;
   const diag = t => { const el = document.getElementById('diag'); if (el) el.textContent = '📡 ' + t; };
   diag('conectando no tik.tools…');
@@ -732,7 +757,8 @@ function connectCloud(user, key){
   ws.onclose = e => {
     $('#dot').classList.remove('ok');
     const why = ` (código ${e.code}${e.reason ? ': ' + e.reason : ''})`;
-    diag('desconectado' + why);
+    diag(`desconectado [${authMode === 'jwt' ? 'token' : 'chave'} …${key.slice(-6)}]` + why);
+    if (e.code === 4401) authMode = authMode === 'jwt' ? 'key' : 'jwt';
     const wait = Math.min(30, 5 + wsTry * 5); wsTry++;
     feed(`⚠️ Sem conexão com a live${why}. Tentando de novo em ${wait}s…`);
     setTimeout(() => connectCloud(user, key), wait * 1000);

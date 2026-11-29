@@ -33,6 +33,7 @@ h1{font-size:21px;font-weight:900;letter-spacing:.5px;padding:0 70px;line-height
 @keyframes fin{from{opacity:0;transform:translateX(-10px)}}
 #champs{flex:1;background:#0b0820c0;border-radius:10px;padding:5px 7px;min-width:0;align-self:flex-end}
 #champs h3{font-size:12px;color:var(--gold);margin-bottom:2px}
+#qinfo{color:#7dffea;font-weight:800;margin-top:2px}
 #champs div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .lb{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;will-change:transform;transform-origin:50% 100%}
@@ -79,17 +80,17 @@ h1{font-size:21px;font-weight:900;letter-spacing:.5px;padding:0 70px;line-height
     <div id="banner">Preencha e toque em Começar</div>
   </header>
   <div id="legend">
-    <span>💬 Comente = <b>entra</b></span>
-    <span>❤️ Curtir = <b>empurrão</b></span>
-    <span>🌹 Rosa = <b>TURBO</b></span>
-    <span>🍌 10💎+ = <b>banana no líder</b></span>
-    <span>⚡ 99💎+ = <b>raio</b></span>
-    <span>➕ Seguir = <b>bônus</b></span>
+    <span>💬 Comente = <b>entra</b> · ❤️ = <b>empurrão</b></span>
+    <span>🌹 Qualquer presente = <b>TURBO</b></span>
+    <span>🦖 10+ = <b>🍌 no líder</b></span>
+    <span>🦫 30+ = <b>🛡️</b></span>
+    <span>🌴 199+ = <b>⚡</b></span>
+    <span>🌌 1000 = <b>vai pro 1º</b></span>
   </div>
   <div id="spacer"></div>
   <div id="bottom">
     <div id="feed"></div>
-    <div id="champs"><h3>🏆 Campeões</h3><div id="champList">—</div></div>
+    <div id="champs"><h3>🏆 Campeões</h3><div id="champList">—</div><div id="qinfo"></div></div>
   </div>
 </div>
 <div id="win">
@@ -109,10 +110,12 @@ h1{font-size:21px;font-weight:900;letter-spacing:.5px;padding:0 70px;line-height
 <div id="demo">
   <button data-d="chat">💬 comentar</button>
   <button data-d="like">❤️ curtir</button>
-  <button data-d="rose">🌹 rosa</button>
-  <button data-d="rose5">🌹x5</button>
-  <button data-d="g10">🍌 10💎</button>
-  <button data-d="g99">⚡ 99💎</button>
+  <button data-d="rose">🌹 rosa (1)</button>
+  <button data-d="rose5">🌹 x5</button>
+  <button data-d="g10">🦖 dino (10)</button>
+  <button data-d="g30">🦫 capy (30)</button>
+  <button data-d="g199">🌴 coqueiro (199)</button>
+  <button data-d="g1000">🌌 galáxia (1000)</button>
 </div>
 <div id="err">Não consegui carregar o 3D. Confira a internet e abra de novo.</div>
 
@@ -120,12 +123,16 @@ h1{font-size:21px;font-weight:900;letter-spacing:.5px;padding:0 70px;line-height
 <script>
 // ===================== AJUSTES DO JOGO =====================
 const CFG = {
-  MAX_RACERS: 10, JOIN_SECS: 20, WIN_SECS: 9, MIN_RACERS: 4,
+  MAX_RACERS: 12, JOIN_SECS: 20, WIN_SECS: 9, MIN_RACERS: 4,
   BASE_SPEED: 1.15,   // % da pista por segundo (corrida de ~80s sem ajuda)
   LIKE: 0.12, LIKE_CAP: 3, CHAT: 0.35,
   DIAMOND: 2.5,       // % por diamante (rosa = 1💎)
   BOOST_RATE: 9, FOLLOW: 4, SHARE: 5,
-  BANANA_MIN: 10, BANANA_SECS: 2.5, RAIO_MIN: 99, RAIO_SECS: 3,
+  // níveis por valor do presente (em moedas):
+  BANANA_MIN: 10,   BANANA_SECS: 2.5,  // ex: Mini dino, Rosa (10)
+  SHIELD_MIN: 30,   SHIELD_SECS: 10,   // ex: Capybara
+  RAIO_MIN: 199,    RAIO_SECS: 3,      // ex: Coqueiro
+  TELEPORT_MIN: 1000,                  // ex: Galáxia
 };
 // ===========================================================
 const $ = s => document.querySelector(s);
@@ -206,7 +213,7 @@ const SND = {
 
 
 // ===================== CENA 3D =====================
-const LANE = 1.35, TRACK = 100, TW = CFG.MAX_RACERS * LANE + 1.2;
+const LANE = 1.15, TRACK = 100, TW = CFG.MAX_RACERS * LANE + 1.2;
 const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -300,10 +307,12 @@ function updateCrowd(t, excite){
 const skinMat = new THREE.MeshStandardMaterial({ color: 0xffd2a6, roughness: .6 });
 const botSkin = new THREE.MeshStandardMaterial({ color: 0xb8c2d6, roughness: .3, metalness: .3 });
 const darkMat = new THREE.MeshStandardMaterial({ color: 0x1d1d2b, roughness: .5 });
+const shieldMat = new THREE.MeshBasicMaterial({ color: 0x20e3ff, transparent: true, opacity: .28, depthWrite: false });
 const GEO = {
   body: new THREE.CapsuleGeometry(.3, .42, 4, 10), head: new THREE.SphereGeometry(.3, 18, 14),
   cap: new THREE.SphereGeometry(.315, 18, 8, 0, Math.PI*2, 0, Math.PI/2), visor: new THREE.BoxGeometry(.3, .04, .22),
   eye: new THREE.SphereGeometry(.045, 8, 6), leg: new THREE.BoxGeometry(.15, .5, .17), shoe: new THREE.BoxGeometry(.17, .1, .26),
+  shield: new THREE.SphereGeometry(1.05, 20, 14),
   arm: new THREE.BoxGeometry(.12, .44, .12), hand: new THREE.SphereGeometry(.075, 8, 6), star: new THREE.OctahedronGeometry(.12),
 };
 function makeChar(color, bot){
@@ -319,8 +328,9 @@ function makeChar(color, bot){
   const arms = [-1, 1].map(s => { const p = new THREE.Group(); p.position.set(s*.38, 1.25, 0); rig.add(p); add(GEO.arm, mat, 0, -.2, 0, p); add(GEO.hand, skin, 0, -.45, 0, p); return p; });
   const stars = new THREE.Group(); stars.position.y = 2.0; stars.visible = false; rig.add(stars);
   for (let i = 0; i < 4; i++){ const s = new THREE.Mesh(GEO.star, new THREE.MeshBasicMaterial({ color: 0xffe14a })); s.position.set(Math.cos(i*1.57)*.4, 0, Math.sin(i*1.57)*.4); stars.add(s); }
+  const shield = new THREE.Mesh(GEO.shield, shieldMat); shield.position.y = 1.05; shield.visible = false; rig.add(shield);
   scene.add(g);
-  return { g, rig, legs, arms, head, stars, mat };
+  return { g, rig, legs, arms, head, stars, mat, shield };
 }
 
 // ---------- partículas (turbo / poeira) ----------
@@ -391,7 +401,7 @@ function floatAt(r, text, color = '#fff'){
 }
 function newRacer(u, extra = {}){
   const r = { id: u.id, name: u.name, pic: u.pic, emoji: u.emoji, bot: !!u.bot, p: 0, pool: 0,
-    speed: 1, stunUntil: 0, turboUntil: 0, diamonds: 0, lastChat: 0, anim: Math.random()*6, x: 0, ...extra };
+    speed: 1, stunUntil: 0, turboUntil: 0, shieldUntil: 0, diamonds: 0, lastChat: 0, anim: Math.random()*6, x: 0, ...extra };
   const color = r.bot ? '#9aa3b5' : COLORS[racers.length % COLORS.length];
   r.c = makeChar(color, r.bot);
   const lb = document.createElement('div'); lb.className = 'lb';
@@ -403,19 +413,39 @@ function newRacer(u, extra = {}){
 }
 function removeRacer(r){ scene.remove(r.c.g); r.c.mat.dispose(); r.lb.remove(); }
 function findRacer(id){ return racers.find(r => r.id === id); }
-function addRacer(u, midRace = false){
+// fila: quem comenta com a corrida cheia entra na próxima (ninguém some!)
+function enqueue(u, pool = 0, front = false){
+  if (findRacer(u.id)) return;
+  const had = queue.get(u.id);
+  if (had){ had.pool += pool; return; }
+  if (front){ queue = new Map([[u.id, { u, pool }], ...queue]); }
+  else queue.set(u.id, { u, pool });
+  const pos = [...queue.keys()].indexOf(u.id) + 1;
+  feed(`⏳ ${u.name} garantiu vaga na próxima (fila: ${pos}º)`);
+  updateQueueInfo();
+}
+function updateQueueInfo(){ $('#qinfo').textContent = queue.size ? `⏳ Na fila: ${queue.size}` : ''; }
+function addRacer(u, midRace = false, byGift = false){
   let r = findRacer(u.id); if (r) return r;
   if (racers.length >= CFG.MAX_RACERS){
-    const cand = [...racers].sort((a,b) => (b.bot - a.bot) || (a.diamonds - b.diamonds) || (a.p - b.p))[0];
-    if (!cand || (!cand.bot && cand.diamonds > 0)) return null;
+    // robô sempre sai; gente só perde a vaga pra quem manda presente
+    let cand = racers.filter(x => x.bot).sort((a,b) => a.p - b.p)[0];
+    if (!cand && byGift) cand = racers.filter(x => !x.diamonds).sort((a,b) => a.p - b.p)[0];
+    if (!cand) return null;
     racers = racers.filter(x => x !== cand); removeRacer(cand);
-    if (!cand.bot) feed(`😬 ${cand.name} perdeu a vaga para ${u.name}!`);
+    if (!cand.bot){ feed(`😬 ${u.name} furou a fila com presente! ${cand.name} vai pra próxima`); enqueue(cand, 0, true); }
   }
+  queue.delete(u.id); updateQueueInfo();
   r = newRacer(u, { speed: 0.85 + Math.random()*0.3 });
   if (midRace && racers.length) r.p = Math.max(0, Math.min(...racers.map(x => x.p)) - 3);
   racers.push(r); SND.play('join');
   feed(midRace ? `🚀 ${u.name} entrou NO MEIO da corrida!` : `🏃 ${u.name} entrou na corrida!`);
   return r;
+}
+function stun(x, secs, icon){
+  const now = performance.now();
+  if (now < x.shieldUntil){ floatAt(x, '🛡️ bloqueou!', '#7dffea'); return false; }
+  x.stunUntil = now + secs*1000; floatAt(x, icon, '#ffd23f'); return true;
 }
 function leader(){ return racers.reduce((a,b) => (!a || b.p > a.p) ? b : a, null); }
 function boost(r, pct, label, color){
@@ -430,12 +460,12 @@ function handle(ev){
   let r = findRacer(u.id);
   switch (ev.t){
     case 'chat':
-      if (phase === 'join' || phase === 'idle') addRacer(u);
+      if (phase === 'join' || phase === 'idle'){ if (!r && !addRacer(u)) enqueue(u); }
       else if (phase === 'race'){
         if (r){ if (now - r.lastChat > 1500){ r.lastChat = now; boost(r, CFG.CHAT, '💬'); SND.play('chat'); } }
         else if (racers.length < CFG.MAX_RACERS && leader()?.p < 40) addRacer(u, true);
-        else if (!queue.has(u.id)){ queue.set(u.id, { u, pool: 0 }); feed(`⏳ ${u.name} está na fila — manda 🌹 pra entrar AGORA!`); }
-      } else if (!queue.has(u.id)) queue.set(u.id, { u, pool: 0 });
+        else if (!queue.has(u.id)){ enqueue(u); if (queue.size % 5 === 1) feed('🌹 Quer entrar AGORA? Manda uma rosa e fura a fila!'); }
+      } else enqueue(u);
       break;
     case 'like':
       if (r && phase === 'race'){ boost(r, Math.min(CFG.LIKE_CAP, (ev.n||1) * CFG.LIKE), '❤️', '#ff6b9a'); SND.play('like'); }
@@ -443,32 +473,40 @@ function handle(ev){
     case 'follow': case 'share': {
       const pct = ev.t === 'follow' ? CFG.FOLLOW : CFG.SHARE;
       feed(ev.t === 'follow' ? `➕ ${u.name} seguiu! Bônus!` : `📤 ${u.name} compartilhou! Bônus!`);
-      if (phase === 'race' || phase === 'join'){ r = r || addRacer(u, phase === 'race'); if (r){ boost(r, pct, ev.t === 'follow' ? '➕' : '📤'); SND.play('bonus'); } }
-      else { const q = queue.get(u.id) || { u, pool: 0 }; q.pool += pct; queue.set(u.id, q); }
+      if (phase === 'race' || phase === 'join'){ r = r || addRacer(u, phase === 'race'); if (r){ boost(r, pct, ev.t === 'follow' ? '➕' : '📤'); SND.play('bonus'); } else enqueue(u, pct); }
+      else enqueue(u, pct);
       break;
     }
     case 'gift': {
       const total = (ev.diamonds || 1) * (ev.count || 1), pct = total * CFG.DIAMOND;
       roundTop.set(u.name, (roundTop.get(u.name) || 0) + total);
       if (phase === 'race' || phase === 'join'){
-        r = r || addRacer(u, phase === 'race');
-        if (!r){ feed(`🎁 ${u.name} mandou ${ev.name}!`); break; }
+        r = r || addRacer(u, phase === 'race', true);
+        if (!r){ enqueue(u, pct); break; }
         r.diamonds += total;
         boost(r, pct, `🌹 TURBO${ev.count > 1 ? ' x' + ev.count : ''}`, '#7dffea');
         SND.play('turbo', total);
         feed(`🎁 ${u.name} mandou ${ev.count>1 ? ev.count+'x ' : ''}${ev.name} → TURBO!`);
         if (phase === 'race'){
-          if (ev.diamonds >= CFG.RAIO_MIN){
+          const v = ev.diamonds;
+          if (v >= CFG.TELEPORT_MIN){
+            const l = leader(); r.p = Math.min(97, Math.max(r.p, (l ? l.p : 0) + 3)); r.shieldUntil = now + CFG.SHIELD_SECS*1000;
+            flash(); bolt(r.c.g.position); SND.play('raio'); setTimeout(() => SND.play('win'), 300);
+            feed(`🌌 ${u.name} mandou GALÁXIA e pulou pro 1º lugar!`); floatAt(r, '🌌 1º!', '#b06cff');
+          } else if (v >= CFG.RAIO_MIN){
             let hit = 0;
-            racers.forEach(x => { if (x !== r && x.p > r.p){ x.stunUntil = now + CFG.RAIO_SECS*1000; bolt(x.c.g.position); floatAt(x, '⚡', '#ffd23f'); hit++; } });
+            racers.forEach(x => { if (x !== r && x.p > r.p){ if (stun(x, CFG.RAIO_SECS, '⚡')){ bolt(x.c.g.position); hit++; } } });
             flash(); feed(`⚡ RAIO de ${u.name}! ${hit} corredor(es) parados!`); SND.play('raio');
-          } else if (ev.diamonds >= CFG.BANANA_MIN){
+          } else if (v >= CFG.SHIELD_MIN){
+            r.shieldUntil = now + CFG.SHIELD_SECS*1000; floatAt(r, '🛡️ ESCUDO', '#7dffea'); SND.play('bonus');
+            feed(`🛡️ ${u.name} ganhou escudo por ${CFG.SHIELD_SECS}s!`);
+          } else if (v >= CFG.BANANA_MIN){
             const l = leader();
-            if (l && l !== r){ throwBanana(r.c.g.position, l.c); setTimeout(() => { l.stunUntil = performance.now() + CFG.BANANA_SECS*1000; floatAt(l, '🍌', '#ffd23f'); SND.play('banana'); }, 650); feed(`🍌 ${u.name} jogou banana em ${l.name}!`); }
+            if (l && l !== r){ throwBanana(r.c.g.position, l.c); setTimeout(() => { if (stun(l, CFG.BANANA_SECS, '🍌')) SND.play('banana'); }, 650); feed(`🍌 ${u.name} jogou casca de banana em ${l.name}!`); }
           }
         }
       } else {
-        const q = queue.get(u.id) || { u, pool: 0 }; q.pool += pct; queue.set(u.id, q);
+        enqueue(u, pct, true);
         feed(`🎁 ${u.name} mandou ${ev.name} → largada turbinada na próxima!`);
       }
       break;
@@ -480,11 +518,11 @@ function handle(ev){
 function startJoin(){
   phase = 'join'; timer = CFG.JOIN_SECS; SND.mode = 'calm'; lastCount = 99;
   racers.forEach(removeRacer); racers = []; roundTop = new Map();
-  for (const { u, pool } of queue.values()){
+  for (const [id, { u, pool }] of [...queue]){
     if (racers.length >= CFG.MAX_RACERS) break;
-    const r = newRacer(u, { speed: 0.85 + Math.random()*0.3 }); r.pool = pool; racers.push(r);
+    const r = newRacer(u, { speed: 0.85 + Math.random()*0.3 }); r.pool = pool; racers.push(r); queue.delete(id);
   }
-  queue = new Map(); $('#win').style.display = 'none';
+  updateQueueInfo(); $('#win').style.display = 'none';
 }
 function startRace(){
   const bots = BOTS.slice().sort(() => Math.random() - .5);
@@ -538,7 +576,7 @@ function tick(now){
     if (humans >= 1 && cnt <= 3 && cnt >= 1 && cnt !== lastCount){ lastCount = cnt; SND.play('count'); }
     if (timer <= 0){ if (humans >= 1) startRace(); else timer = 10; }
     banner.className = '';
-    banner.textContent = humans ? `💬 COMENTE pra entrar! Largada em ${Math.max(0, Math.ceil(timer))}s (${racers.length}/${CFG.MAX_RACERS})` : '💬 Comente qualquer coisa pra entrar na corrida!';
+    banner.textContent = humans ? `💬 COMENTE pra entrar! Largada em ${Math.max(0, Math.ceil(timer))}s (${racers.length}/${CFG.MAX_RACERS}${queue.size ? ' · fila ' + queue.size : ''})` : '💬 Comente qualquer coisa pra entrar na corrida!';
   } else if (phase === 'race'){
     wobbleT += dt;
     if (wobbleT > 2){ wobbleT = 0; racers.forEach(r => r.speed = (r.bot ? 0.7 : 0.8) + Math.random()*(r.bot ? 0.35 : 0.45)); }
@@ -555,7 +593,7 @@ function tick(now){
     else if (l){
       const hot = l.p > 80;
       banner.className = hot ? 'hot' : ''; SND.mode = hot ? 'final' : 'race';
-      banner.textContent = hot ? `🔥 RETA FINAL! ${l.name} vai ganhar? Manda 🌹!` : `🏃 ${l.name} na frente! 🌹 = turbo · 🍌 = banana`;
+      banner.textContent = hot ? `🔥 RETA FINAL! ${l.name} vai ganhar? Manda 🌹!` : `🏃 ${l.name} na frente! Qualquer presente = TURBO 🌹`;
     }
   } else if (phase === 'win'){
     timer -= dt;
@@ -571,6 +609,7 @@ function tick(now){
     c.g.position.set(r.x, 0, -r.p * (TRACK/100));
     const stunned = now < r.stunUntil, turbo = now < r.turboUntil && !stunned;
     c.stars.visible = stunned; if (stunned) c.stars.rotation.y += dt*6;
+    c.shield.visible = now < r.shieldUntil; if (c.shield.visible) c.shield.scale.setScalar(1 + Math.sin(clockT*8)*.04);
     if (phase === 'race' && !stunned){
       r.anim += dt * (7 + (r.vel || 0) * 1.3);
       const s = Math.sin(r.anim), sw = turbo ? 1.25 : .95;
@@ -612,7 +651,7 @@ function tick(now){
     } else {
       const last_ = order[order.length - 1], zl = -lead.p, zb = -last_.p;
       const spread = Math.min(30, zl < zb ? zb - zl : 0);
-      const dist = Math.max(fit * .75, 9) + spread * .35;
+      const dist = Math.max(fit * 1.0, 9) + spread * .35;
       const shake = (now < (lead.turboUntil || 0)) ? (Math.random()-.5)*.08 : 0;
       _t1.set(shake, dist * .62, zb + dist * .62); _t2.set(0, 0, (zl + zb)/2 - 6);
     }
@@ -704,7 +743,7 @@ function connectLocal(){
 
 
 // ---------- modo teste ----------
-const NAMES = ['Ana','Jão','Bia','Pedrinho','Carla','Lucas','Mari','Zé','Duda','Rafa','Gabi','Tio Beto','Lari','Caio'];
+const NAMES = ['Ana','Jão','Bia','Pedrinho','Carla','Lucas','Mari','Zé','Duda','Rafa','Gabi','Tio Beto','Lari','Caio','Nina','Léo','Vitória','Guto','Paty','Teteu','Malu','Davi','Iza','Kaká'];
 function fake(){ const n = NAMES[Math.floor(Math.random()*NAMES.length)]; return { id: n, name: n, pic: '' }; }
 $('#demo').addEventListener('click', e => {
   const d = e.target.dataset.d; if (!d) return;
@@ -714,8 +753,10 @@ $('#demo').addEventListener('click', e => {
   if (d === 'like') handle({ t: 'like', u: user, n: 5 });
   if (d === 'rose') handle({ t: 'gift', u: user, name: 'Rosa', diamonds: 1, count: 1 });
   if (d === 'rose5') handle({ t: 'gift', u: user, name: 'Rosa', diamonds: 1, count: 5 });
-  if (d === 'g10') handle({ t: 'gift', u: fake(), name: 'Bonequinho', diamonds: 10, count: 1 });
-  if (d === 'g99') handle({ t: 'gift', u: fake(), name: 'Presentão', diamonds: 99, count: 1 });
+  if (d === 'g10') handle({ t: 'gift', u: fake(), name: 'Mini dino', diamonds: 10, count: 1 });
+  if (d === 'g30') handle({ t: 'gift', u: user, name: 'Capybara', diamonds: 30, count: 1 });
+  if (d === 'g199') handle({ t: 'gift', u: fake(), name: 'Coqueiro', diamonds: 199, count: 1 });
+  if (d === 'g1000') handle({ t: 'gift', u: fake(), name: 'Galáxia', diamonds: 1000, count: 1 });
 });
 
 // ---------- início ----------

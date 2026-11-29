@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Corrida da Live</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--bg:#0b0820;--acc:#ff2d6f;--acc2:#20e3ff;--gold:#ffd23f;--ok:#3dff8a}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#app{position:relative;height:100%;display:flex;flex-direction:column;padding:calc(8px + env(safe-area-inset-top)) 8px 0;background:radial-gradient(120% 60% at 50% -5%,#45168a 0,#0b0820 65%)}
+header{text-align:center;position:relative}
+h1{padding:0 64px 0 72px;font-size:22px;line-height:1.15;font-weight:900;letter-spacing:1px;text-shadow:0 0 14px var(--acc)}
+#dot{position:absolute;right:2px;top:6px;width:10px;height:10px;border-radius:50%;background:#f33}
+#dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+#snd{position:absolute;left:0;top:0;display:none;gap:4px}
+#snd button{background:#fff2;border:0;border-radius:8px;font-size:15px;padding:3px 6px;color:#fff}
+#snd button.off{opacity:.35}
+#banner{margin:6px auto 0;padding:8px 10px;border-radius:12px;background:#ffffff16;font-size:17px;font-weight:800;line-height:1.2;min-height:40px;display:flex;align-items:center;justify-content:center}
+#banner.hot{background:linear-gradient(90deg,var(--acc),#ff7a2d);animation:pulse .5s infinite alternate}
+@keyframes pulse{to{transform:scale(1.035)}}
+#legend{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:7px 0;font-size:12.5px;font-weight:700}
+#legend div{background:#ffffff12;border-radius:8px;padding:5px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#legend b{color:var(--gold)}
+#track{position:relative;height:47vh;border-radius:14px;background:linear-gradient(#ffffff0c,#ffffff05);padding:4px 0;display:flex;flex-direction:column;overflow:hidden;border:1px solid #ffffff18}
+#finish{position:absolute;top:0;bottom:0;right:6px;width:14px;background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/14px 14px;opacity:.9;z-index:0}
+.lane{position:relative;flex:1;min-height:0;border-bottom:1px dashed #ffffff1c}
+.lane:last-child{border-bottom:0}
+.racer{position:absolute;left:0;top:50%;display:flex;align-items:center;gap:5px;will-change:transform;z-index:1}
+.racer.flip{flex-direction:row-reverse}
+.av{position:relative;flex:0 0 auto;border-radius:50%;border:3px solid #fff;background:#555;overflow:visible;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff}
+.av img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.tag{font-size:12px;font-weight:800;background:#000a;padding:2px 6px;border-radius:8px;white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.tag .pos{color:var(--gold);margin-right:3px}
+.racer.lead .av{border-color:var(--gold);box-shadow:0 0 12px var(--gold)}
+.racer.lead .av::before{content:"👑";position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:16px}
+.racer.turbo .av{box-shadow:0 0 14px 4px var(--acc2)}
+.racer.turbo .av::after{content:"🔥";position:absolute;left:-18px;top:50%;transform:translateY(-50%);font-size:16px}
+.racer.stun .av{animation:spin .5s linear infinite;filter:grayscale(.7)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.racer.bot .av{border-style:dashed}
+.float{position:absolute;z-index:5;font-weight:900;font-size:15px;pointer-events:none;animation:up 1.1s ease-out forwards;text-shadow:0 2px 4px #000}
+@keyframes up{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-34px)}}
+#bottom{display:flex;gap:6px;margin-top:6px;font-size:12.5px}
+#feed{flex:1.4;display:flex;flex-direction:column;gap:3px;min-width:0}
+.fi{background:#ffffff14;border-radius:8px;padding:4px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:fin .3s}
+@keyframes fin{from{opacity:0;transform:translateX(-10px)}}
+#champs{flex:1;background:#ffffff10;border-radius:10px;padding:5px 7px;min-width:0}
+#champs h3{font-size:12.5px;color:var(--gold);margin-bottom:2px}
+#champs div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#overlay,#win{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:20;background:#0b0820ee;padding:20px}
+#overlay h2{font-size:30px;margin-bottom:14px}
+#overlay label{display:block;width:100%;max-width:340px;text-align:left;font-weight:800;font-size:14px;margin:6px 0}
+#overlay input{display:block;width:100%;margin-top:4px;padding:12px;border-radius:12px;border:1px solid #fff4;background:#ffffff14;color:#fff;font-size:16px}
+#overlay button{width:100%;max-width:340px;margin-top:12px;padding:14px;border:0;border-radius:14px;font-size:17px;font-weight:900;color:#fff;background:linear-gradient(90deg,var(--acc),#ff7a2d)}
+#overlay button.sec{background:#ffffff1c}
+#overlay .small{margin-top:12px;opacity:.7;font-size:13px}
+#win{display:none;background:radial-gradient(circle,#5a1aa0ee,#0b0820f4)}
+#win .big{width:42vw;height:42vw;max-width:220px;max-height:220px;border-width:6px;border-color:var(--gold);box-shadow:0 0 40px var(--gold);font-size:70px}
+#win h2{font-size:34px;margin-top:16px;color:var(--gold);text-shadow:0 0 16px var(--gold)}
+#win .nm{font-size:26px;font-weight:900;margin-top:6px;word-break:break-word}
+#win .sub{font-size:16px;margin-top:10px;opacity:.9}
+.conf{position:absolute;top:-20px;width:9px;height:14px;z-index:21;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+#demo{position:absolute;right:6px;bottom:6px;z-index:30;display:none;flex-wrap:wrap;gap:4px;max-width:200px;justify-content:flex-end}
+#demo button{background:#fff2;color:#fff;border:1px solid #fff4;border-radius:8px;padding:6px 8px;font-size:12px;font-weight:700}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🏁 CORRIDA DA LIVE</h1>
+    <span id="dot" title="conexão"></span>
+    <div id="snd"><button id="bMus">🎵</button><button id="bFx">🔊</button></div>
+    <div id="banner">Carregando…</div>
+  </header>
+  <div id="legend">
+    <div>💬 Comente = <b>entra</b></div>
+    <div>❤️ Curtir = <b>empurrãozinho</b></div>
+    <div>🌹 Rosa = <b>TURBO</b></div>
+    <div>🍌 10💎+ = <b>banana no líder</b></div>
+    <div>⚡ 99💎+ = <b>raio geral</b></div>
+    <div>➕ Seguir/compart. = <b>bônus</b></div>
+  </div>
+  <div id="track"><div id="finish"></div></div>
+  <div id="bottom">
+    <div id="feed"></div>
+    <div id="champs"><h3>🏆 Campeões</h3><div id="champList">—</div></div>
+  </div>
+
+  <div id="overlay">
+    <h2>🏁 Corrida da Live</h2>
+    <label>Seu @ do TikTok<input id="cfgUser" placeholder="seuusuario" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Chave da API (tik.tools)<input id="cfgKey" placeholder="cole a chave aqui" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <button id="btnGo">▶️ Começar com a live</button>
+    <button id="btnDemo" class="sec">🧪 Testar sem live</button>
+    <p class="small">O @ e a chave ficam salvos só neste celular.</p>
+  </div>
+  <div id="win">
+    <div class="av big" id="winAv"></div>
+    <h2>🏆 VENCEU!</h2>
+    <div class="nm" id="winName"></div>
+    <div class="sub" id="winSub"></div>
+  </div>
+  <div id="demo">
+    <button data-d="chat">💬 comentar</button>
+    <button data-d="like">❤️ curtir</button>
+    <button data-d="rose">🌹 rosa</button>
+    <button data-d="rose5">🌹x5</button>
+    <button data-d="g10">🍌 10💎</button>
+    <button data-d="g99">⚡ 99💎</button>
+  </div>
+</div>
+
+<script>
+// ===================== AJUSTES DO JOGO =====================
+const CFG = {
+  MAX_RACERS: 10,     // quantos correm ao mesmo tempo
+  JOIN_SECS: 20,      // tempo de inscrição
+  WIN_SECS: 8,        // tempo da tela de vencedor
+  MIN_RACERS: 4,      // completa com robôs se faltar gente
+  BASE_SPEED: 1.15,   // % da pista por segundo, sem ajuda (corrida de ~80s)
+  LIKE: 0.12,         // % por curtida
+  LIKE_CAP: 3,        // máx % por pacote de curtidas
+  CHAT: 0.35,         // % por comentário de quem está correndo
+  DIAMOND: 2.5,       // % por diamante (rosa = 1💎)
+  BOOST_RATE: 9,      // velocidade máx do turbo (% por segundo)
+  FOLLOW: 4, SHARE: 5,
+  BANANA_MIN: 10, BANANA_SECS: 2.5,
+  RAIO_MIN: 99, RAIO_SECS: 3,
+};
+// ===========================================================
+
+const $ = s => document.querySelector(s);
+const track = $('#track'), banner = $('#banner');
+const COLORS = ['#ff2d6f','#20e3ff','#ffd23f','#3dff8a','#b06cff','#ff8a2d','#2d8aff','#ff5ad1','#7dffea','#c8ff2d'];
+const BOTS = [['🐢','Tartaruga'],['🤖','Robô Turbo'],['🐌','Lesminha'],['🦆','Patolino'],['🐷','Porquinho']];
+
+let phase = 'idle', timer = 0, racers = [], queue = new Map(), roundTop = new Map();
+let champions = {}; try { champions = JSON.parse(localStorage.getItem('corrida_champs') || '{}'); } catch {}
+let lastCount = 99;
+
+// ---------- utilidades ----------
+function initials(n){ return (n||'?').trim().charAt(0).toUpperCase(); }
+function makeAv(u, size, color){
+  const d = document.createElement('div');
+  d.className = 'av'; d.style.width = d.style.height = size + 'px';
+  d.style.fontSize = (size*0.45) + 'px'; d.style.background = color;
+  if (u.emoji) { d.textContent = u.emoji; }
+  else if (u.pic) {
+    const img = new Image(); img.referrerPolicy = 'no-referrer'; img.src = u.pic;
+    img.onerror = () => { img.remove(); d.textContent = initials(u.name); };
+    d.appendChild(img);
+  } else d.textContent = initials(u.name);
+  return d;
+}
+function feed(html){
+  const f = $('#feed'); const el = document.createElement('div');
+  el.className = 'fi'; el.textContent = html; f.prepend(el);
+  while (f.children.length > 4) f.lastChild.remove();
+}
+// ---------- SOM: efeitos + música 8-bit gerada aqui mesmo (sem direitos autorais) ----------
+const SND = {
+  ctx: null, out: null, fx: null, mus: null, noise: null,
+  musicOn: true, fxOn: true, mode: 'calm', tempo: 120, step: 0, nextT: 0, lastLike: 0,
+  init(){
+    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
+    const c = this.ctx;
+    this.out = c.createGain(); this.out.gain.value = 0.9; this.out.connect(c.destination);
+    this.fx = c.createGain(); this.fx.gain.value = 0.7; this.fx.connect(this.out);
+    this.mus = c.createGain(); this.mus.gain.value = 0.22; this.mus.connect(this.out);
+    const b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1;
+    this.noise = b; this.nextT = c.currentTime + 0.1;
+    setInterval(() => this.schedule(), 25);
+  },
+  tone(f, dur, type='square', vol=0.2, dest, t0, slide){
+    const c = this.ctx; if (!c) return; t0 = t0 ?? c.currentTime;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t0);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t0 + dur);
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(dest || this.fx); o.start(t0); o.stop(t0 + dur + 0.02);
+  },
+  hiss(dur, from, to, vol=0.3, dest, t0){
+    const c = this.ctx; if (!c) return; t0 = t0 ?? c.currentTime;
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(from, t0); f.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    s.connect(f); f.connect(g); g.connect(dest || this.fx); s.start(t0); s.stop(t0 + dur);
+  },
+  play(name, power=1){
+    if (!this.ctx || !this.fxOn) return;
+    const t = this.ctx.currentTime;
+    switch (name){
+      case 'join':   this.tone(660, .07, 'square', .15); this.tone(990, .1, 'square', .15, null, t+.07); break;
+      case 'like':   if (t - this.lastLike < .25) return; this.lastLike = t; this.tone(1200, .05, 'triangle', .08); break;
+      case 'chat':   this.tone(800, .04, 'triangle', .07); break;
+      case 'turbo':  this.hiss(.5 + Math.min(1, power/30), 400, 4000, .35); this.tone(220, .45, 'sawtooth', .12, null, t, 880); break;
+      case 'banana': this.tone(900, .5, 'triangle', .25, null, t, 120); this.hiss(.2, 2000, 300, .2, null, t+.05); break;
+      case 'raio':   this.hiss(.7, 6000, 200, .5); this.tone(110, .6, 'sawtooth', .25, null, t, 40); break;
+      case 'bonus':  [784, 988, 1175].forEach((f,i) => this.tone(f, .1, 'square', .12, null, t + i*.06)); break;
+      case 'count':  this.tone(440, .18, 'square', .2); break;
+      case 'go':     this.tone(880, .45, 'square', .22); this.hiss(.4, 800, 5000, .2); break;
+      case 'win':    [523,659,784,1047,784,1047].forEach((f,i) => this.tone(f, i===5 ? .6 : .14, 'square', .2, null, t + i*.13)); break;
+    }
+  },
+  // música: Lá menor – Fá – Dó – Sol, em loop
+  CHORDS: [[110,[440,523.25,659.25]],[87.31,[349.23,440,523.25]],[130.81,[523.25,659.25,783.99]],[98,[392,493.88,587.33]]],
+  ARP: [0,1,2,1,0,2,1,2],
+  schedule(){
+    const c = this.ctx; if (!c) return;
+    const target = this.mode === 'final' ? 172 : this.mode === 'race' ? 146 : 118;
+    this.tempo += (target - this.tempo) * 0.05;
+    while (this.nextT < c.currentTime + 0.12){
+      const st = this.step % 32, [root, arp] = this.CHORDS[Math.floor(st/8)], t = this.nextT;
+      if (this.musicOn && this.mode !== 'off'){
+        if (st % 2 === 0) this.tone(root, .18, 'triangle', .5, this.mus, t);
+        if (st % 8 === 0 || (this.mode !== 'calm' && st % 8 === 4)) this.tone(150, .12, 'sine', .7, this.mus, t, 45); // bumbo
+        this.hiss(.03, 7000, 6000, this.mode === 'calm' ? .08 : .15, this.mus, t); // chimbal
+        if (this.mode !== 'calm') this.tone(arp[this.ARP[st % 8]], .09, 'square', .12, this.mus, t);
+        if (this.mode === 'final' && st % 4 === 2) this.hiss(.08, 3000, 1500, .2, this.mus, t); // caixa
+      }
+      this.nextT += 60 / this.tempo / 2; this.step++;
+    }
+  },
+};
+function floatAt(r, text, color='#fff'){
+  if (!r.el) return;
+  const rect = r.av.getBoundingClientRect(), tr = track.getBoundingClientRect();
+  const f = document.createElement('div'); f.className = 'float'; f.textContent = text; f.style.color = color;
+  f.style.left = (rect.left - tr.left + rect.width/2 - 10) + 'px'; f.style.top = (rect.top - tr.top - 6) + 'px';
+  track.appendChild(f); setTimeout(() => f.remove(), 1100);
+}
+
+// ---------- corredores ----------
+function layout(){
+  track.querySelectorAll('.lane').forEach(l => l.remove());
+  const n = Math.max(racers.length, 5);
+  const h = track.clientHeight / n;
+  const size = Math.max(22, Math.min(44, h - 8));
+  racers.forEach((r, i) => {
+    const lane = document.createElement('div'); lane.className = 'lane';
+    const el = document.createElement('div'); el.className = 'racer' + (r.bot ? ' bot' : '');
+    const av = makeAv(r, size, COLORS[i % COLORS.length]);
+    const tag = document.createElement('div'); tag.className = 'tag';
+    tag.innerHTML = '<span class="pos"></span><span class="nm"></span>';
+    tag.querySelector('.nm').textContent = r.name;
+    el.append(av, tag); lane.appendChild(el); track.appendChild(lane);
+    Object.assign(r, { el, av, tag, pos: tag.querySelector('.pos'), size });
+    el.style.transform = 'translateY(-50%)';
+  });
+  // linhas vazias pra pista não ficar estranha
+  for (let i = racers.length; i < 5; i++){ const l = document.createElement('div'); l.className = 'lane'; track.appendChild(l); }
+}
+function newRacer(u, extra = {}){
+  return { id: u.id, name: u.name, pic: u.pic, emoji: u.emoji, bot: !!u.bot, p: 0, pool: 0,
+    speed: 1, stunUntil: 0, turboUntil: 0, diamonds: 0, lastChat: 0, ...extra };
+}
+function findRacer(id){ return racers.find(r => r.id === id); }
+function addRacer(u, midRace = false){
+  let r = findRacer(u.id); if (r) return r;
+  if (racers.length >= CFG.MAX_RACERS){
+    // libera vaga: primeiro robôs, depois o último colocado que não mandou presente
+    const cand = [...racers].sort((a,b) => (b.bot - a.bot) || (a.diamonds - b.diamonds) || (a.p - b.p))[0];
+    if (!cand || (!cand.bot && cand.diamonds > 0)) return null;
+    racers = racers.filter(x => x !== cand);
+    if (!cand.bot) feed(`😬 ${cand.name} perdeu a vaga para ${u.name}!`);
+  }
+  r = newRacer(u, { speed: 0.85 + Math.random()*0.3 });
+  if (midRace && racers.length){ // entra no meio: começa perto do último
+    r.p = Math.max(0, Math.min(...racers.map(x => x.p)) - 3);
+  }
+  racers.push(r); layout(); SND.play('join');
+  feed(midRace ? `🚀 ${u.name} entrou NO MEIO da corrida!` : `🏎️ ${u.name} entrou na corrida!`);
+  return r;
+}
+function leader(){ return racers.reduce((a,b) => (!a || b.p > a.p) ? b : a, null); }
+function boost(r, pct, label, color){
+  r.pool += pct; r.turboUntil = performance.now() + 1200 + Math.min(4000, pct*120);
+  if (label) floatAt(r, label, color);
+}
+
+// ---------- eventos da live ----------
+function handle(ev){
+  const u = ev.u || {}; if (!u.id) return;
+  const now = performance.now();
+  let r = findRacer(u.id);
+  switch (ev.t){
+    case 'chat':
+      if (phase === 'join' || phase === 'idle') addRacer(u);
+      else if (phase === 'race'){
+        if (r){ if (now - r.lastChat > 1500){ r.lastChat = now; boost(r, CFG.CHAT, '💬'); SND.play('chat'); } }
+        else if (racers.length < CFG.MAX_RACERS && leader()?.p < 40) addRacer(u, true);
+        else if (!queue.has(u.id)){ queue.set(u.id, { u, pool: 0 }); feed(`⏳ ${u.name} está na fila — manda 🌹 pra entrar AGORA!`); }
+      } else if (!queue.has(u.id)) queue.set(u.id, { u, pool: 0 });
+      break;
+    case 'like':
+      if (r && phase === 'race'){ boost(r, Math.min(CFG.LIKE_CAP, (ev.n||1) * CFG.LIKE), '❤️', '#ff6b9a'); SND.play('like'); }
+      break;
+    case 'follow': case 'share': {
+      const pct = ev.t === 'follow' ? CFG.FOLLOW : CFG.SHARE;
+      feed(ev.t === 'follow' ? `➕ ${u.name} seguiu! Bônus!` : `📤 ${u.name} compartilhou! Bônus!`);
+      if (phase === 'race' || phase === 'join'){ r = r || addRacer(u, phase === 'race'); if (r) boost(r, pct, ev.t === 'follow' ? '➕' : '📤'); SND.play('bonus'); }
+      else { const q = queue.get(u.id) || { u, pool: 0 }; q.pool += pct; queue.set(u.id, q); }
+      break;
+    }
+    case 'gift': {
+      const total = (ev.diamonds || 1) * (ev.count || 1);
+      const pct = total * CFG.DIAMOND;
+      roundTop.set(u.name, (roundTop.get(u.name) || 0) + total);
+      if (phase === 'race' || phase === 'join'){
+        r = r || addRacer(u, phase === 'race');
+        if (!r){ feed(`🎁 ${u.name} mandou ${ev.name}!`); break; }
+        r.diamonds += total;
+        boost(r, pct, `🌹 +${ev.count > 1 ? ev.count : ''}`, '#7dffea');
+        SND.play('turbo', total);
+        feed(`🎁 ${u.name} mandou ${ev.count>1 ? ev.count+'x ' : ''}${ev.name} → TURBO!`);
+        if (phase === 'race'){
+          if (ev.diamonds >= CFG.RAIO_MIN){
+            let hit = 0;
+            racers.forEach(x => { if (x !== r && x.p > r.p){ x.stunUntil = now + CFG.RAIO_SECS*1000; floatAt(x, '⚡', '#ffd23f'); hit++; } });
+            feed(`⚡ RAIO de ${u.name}! ${hit} corredor(es) parados!`); SND.play('raio');
+          } else if (ev.diamonds >= CFG.BANANA_MIN){
+            const l = leader();
+            if (l && l !== r){ l.stunUntil = now + CFG.BANANA_SECS*1000; floatAt(l, '🍌', '#ffd23f'); feed(`🍌 ${u.name} jogou banana em ${l.name}!`); SND.play('banana'); }
+          }
+        }
+      } else {
+        const q = queue.get(u.id) || { u, pool: 0 }; q.pool += pct; queue.set(u.id, q);
+        feed(`🎁 ${u.name} mandou ${ev.name} → largada turbinada na próxima!`);
+      }
+      break;
+    }
+  }
+}
+
+// ---------- fases ----------
+function startJoin(){
+  phase = 'join'; timer = CFG.JOIN_SECS; SND.mode = 'calm'; lastCount = 99; racers = []; roundTop = new Map();
+  for (const { u, pool } of queue.values()){
+    if (racers.length >= CFG.MAX_RACERS) break;
+    const r = newRacer(u, { speed: 0.85 + Math.random()*0.3 }); r.pool = pool; racers.push(r);
+  }
+  queue = new Map(); layout();
+}
+function startRace(){
+  const bots = BOTS.slice().sort(() => Math.random() - .5);
+  while (racers.length < CFG.MIN_RACERS && bots.length){
+    const [emoji, name] = bots.pop();
+    racers.push(newRacer({ id: 'bot_' + name, name, emoji, bot: true }, { speed: 0.75 + Math.random()*0.25 }));
+  }
+  layout(); phase = 'race'; SND.play('go'); SND.mode = 'race';
+  feed('🟢 VALENDO! Manda 🌹 pra dar turbo!');
+}
+function finish(w){
+  phase = 'win'; timer = CFG.WIN_SECS;
+  if (!w.bot){ champions[w.name] = (champions[w.name] || 0) + 1; try { localStorage.setItem('corrida_champs', JSON.stringify(champions)); } catch {} }
+  renderChamps();
+  const winAv = $('#winAv'); winAv.innerHTML = ''; winAv.style.background = '#333';
+  if (w.emoji) winAv.textContent = w.emoji;
+  else if (w.pic){ const img = new Image(); img.referrerPolicy='no-referrer'; img.src = w.pic; img.onerror = () => { img.remove(); winAv.textContent = initials(w.name); }; winAv.appendChild(img); }
+  else winAv.textContent = initials(w.name);
+  $('#winName').textContent = w.name;
+  const top = [...roundTop.entries()].sort((a,b) => b[1]-a[1])[0];
+  const wins = champions[w.name];
+  $('#winSub').textContent = (w.bot ? '🤖 O robô ganhou! Vocês vão deixar?' : (wins > 1 ? `${wins}ª vitória na live! 🔥` : 'Primeira vitória! 🎉'))
+    + (top ? `\n🔥 Mais turbo: ${top[0]} (${top[1]}💎)` : '');
+  $('#winSub').style.whiteSpace = 'pre-line';
+  $('#win').style.display = 'flex'; confetti();
+  SND.mode = 'off'; SND.play('win'); setTimeout(() => { if (phase === 'win') SND.mode = 'calm'; }, 1500);
+}
+function confetti(){
+  for (let i = 0; i < 60; i++){
+    const c = document.createElement('div'); c.className = 'conf';
+    c.style.left = Math.random()*100 + 'vw'; c.style.background = COLORS[i % COLORS.length];
+    c.style.animationDuration = (2 + Math.random()*2.5) + 's'; c.style.animationDelay = (Math.random()*0.8) + 's';
+    $('#app').appendChild(c); setTimeout(() => c.remove(), 5500);
+  }
+}
+function renderChamps(){
+  const list = Object.entries(champions).sort((a,b) => b[1]-a[1]).slice(0,3);
+  const el = $('#champList'); el.innerHTML = '';
+  if (!list.length){ el.textContent = '—'; return; }
+  list.forEach(([n,w],i) => { const d = document.createElement('div'); d.textContent = `${['🥇','🥈','🥉'][i]} ${n} · ${w}`; el.appendChild(d); });
+}
+
+// ---------- loop ----------
+let last = performance.now(), wobbleT = 0;
+function tick(now){
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (phase === 'join'){
+    timer -= dt;
+    const humans = racers.filter(r => !r.bot).length;
+    const cnt = Math.ceil(timer);
+    if (humans >= 1 && cnt <= 3 && cnt >= 1 && cnt !== lastCount){ lastCount = cnt; SND.play('count'); }
+    if (timer <= 0){
+      if (humans >= 1) startRace();
+      else { timer = 10; }
+    }
+    banner.className = '';
+    banner.textContent = humans
+      ? `💬 COMENTE pra entrar! Largada em ${Math.max(0, Math.ceil(timer))}s (${racers.length}/${CFG.MAX_RACERS})`
+      : '💬 Comente qualquer coisa pra entrar na corrida!';
+  } else if (phase === 'race'){
+    wobbleT += dt;
+    if (wobbleT > 2){ wobbleT = 0; racers.forEach(r => r.speed = (r.bot ? 0.7 : 0.8) + Math.random()*(r.bot ? 0.35 : 0.45)); }
+    let w = null;
+    for (const r of racers){
+      if (now < r.stunUntil) continue;
+      const b = Math.min(r.pool, CFG.BOOST_RATE * dt); r.pool -= b;
+      r.p += CFG.BASE_SPEED * r.speed * dt + b;
+      if (r.p >= 100 && (!w || r.p > w.p)) w = r;
+    }
+    const l = leader();
+    if (w){ w.p = 100; render(now); finish(w); }
+    else if (l){
+      const hot = l.p > 80;
+      banner.className = hot ? 'hot' : ''; SND.mode = hot ? 'final' : 'race';
+      banner.textContent = hot ? `🔥 RETA FINAL! ${l.name} vai ganhar? Manda 🌹!` : `🏎️ ${l.name} na frente! 🌹 = turbo · 🍌 = banana no líder`;
+    }
+  } else if (phase === 'win'){
+    timer -= dt;
+    banner.className = ''; banner.textContent = `🏆 Próxima corrida em ${Math.max(0, Math.ceil(timer))}s — comente pra garantir vaga!`;
+    if (timer <= 0){ $('#win').style.display = 'none'; startJoin(); }
+  }
+  render(now);
+  requestAnimationFrame(tick);
+}
+function render(now){
+  const W = track.clientWidth;
+  const order = [...racers].sort((a,b) => b.p - a.p);
+  racers.forEach(r => {
+    if (!r.el) return;
+    const max = W - r.size - 22;
+    const x = Math.max(2, Math.min(100, r.p)) / 100 * max;
+    const flip = r.p > 55;
+    r.el.classList.toggle('flip', flip);
+    // com o nome à esquerda, o avatar continua no lugar certo
+    const tagW = flip ? r.tag.offsetWidth + 5 : 0;
+    r.el.style.transform = `translate(${x - tagW}px,-50%)`;
+    r.el.classList.toggle('lead', phase === 'race' && order[0] === r && r.p > 1);
+    r.el.classList.toggle('turbo', now < r.turboUntil && now >= r.stunUntil);
+    r.el.classList.toggle('stun', now < r.stunUntil);
+    r.pos.textContent = (order.indexOf(r) + 1) + 'º';
+  });
+}
+
+// ---------- conexão com a live ----------
+// iPhone/qualquer celular: conecta direto no tik.tools (só precisa do Safari).
+// Android com Termux: se a página vier do servidor local (localhost), usa ele.
+const streaks = new Map();
+function U(d){
+  const u = d?.user || d || {};
+  const id = String(u.uniqueId || u.userId || u.id || 'anon');
+  const pic = u.profilePictureUrl || u.avatarThumb?.urlList?.[0] || u.profilePicture?.url?.[0] || '';
+  return { id, name: u.nickname || u.uniqueId || id, pic };
+}
+function fromCloud(name, d){
+  if (!d) return;
+  const u = U(d);
+  if (name === 'chat') return handle({ t: 'chat', u, text: d.comment || '' });
+  if (name === 'like') return handle({ t: 'like', u, n: d.likeCount || 1 });
+  if (name === 'follow') return handle({ t: 'follow', u });
+  if (name === 'share') return handle({ t: 'share', u });
+  if (name === 'gift'){
+    const diamonds = Math.max(1, d.diamondCount ?? d.giftDetails?.diamondCount ?? d.gift?.diamondCount ?? 1);
+    const gname = d.giftName || d.giftDetails?.giftName || d.gift?.name || 'Presente';
+    const rc = d.repeatCount || 1, key = u.id + ':' + gname, now = Date.now();
+    const prev = streaks.get(key);
+    // combos: conta só o que é novo (evita turbo em dobro)
+    let count = rc;
+    if (prev && now - prev.t < 6000 && rc > prev.rc) count = rc - prev.rc;
+    else if (prev && now - prev.t < 6000 && rc === prev.rc) count = 0;
+    if (d.repeatEnd === true || d.repeatEnd === 1) streaks.delete(key); else streaks.set(key, { rc, t: now });
+    if (count > 0) handle({ t: 'gift', u, name: gname, diamonds, count });
+  }
+}
+let wsTry = 0;
+function connectCloud(user, key){
+  const ws = new WebSocket(`wss://api.tik.tools?uniqueId=${encodeURIComponent(user)}&apiKey=${encodeURIComponent(key)}`);
+  ws.onopen = () => { wsTry = 0; };
+  ws.onmessage = m => {
+    let msg; try { msg = JSON.parse(m.data); } catch { return; }
+    const name = msg.event || msg.type, d = msg.data || msg;
+    if (name === 'roomInfo' || name === 'connected'){ $('#dot').classList.add('ok'); feed(`✅ Conectado na live de @${user}`); return; }
+    if (name === 'error'){ feed('⚠️ ' + (d.message || d.error || 'erro na conexão')); return; }
+    if (name === 'streamEnd'){ feed('⏹️ A live terminou.'); return; }
+    fromCloud(name, d);
+  };
+  ws.onclose = e => {
+    $('#dot').classList.remove('ok');
+    const why = e.reason ? ` (${e.reason})` : '';
+    const wait = Math.min(30, 5 + wsTry * 5); wsTry++;
+    feed(`⚠️ Sem conexão com a live${why}. Tentando de novo em ${wait}s…`);
+    setTimeout(() => connectCloud(user, key), wait * 1000);
+  };
+}
+function connectLocal(){
+  let ws;
+  try { ws = new WebSocket('ws://' + location.host); } catch { return; }
+  ws.onmessage = m => {
+    let ev; try { ev = JSON.parse(m.data); } catch { return; }
+    if (ev.t === 'status'){ $('#dot').classList.toggle('ok', !!ev.ok); if (!ev.ok) feed('⚠️ ' + ev.msg); return; }
+    handle(ev);
+  };
+  ws.onclose = () => { $('#dot').classList.remove('ok'); setTimeout(connectLocal, 2000); };
+}
+
+// ---------- modo teste (?demo=1) ----------
+const NAMES = ['Ana','Jão','Bia','Pedrinho','Carla','Lucas','Mari','Zé','Duda','Rafa','Gabi','Tio Beto','Lari','Caio'];
+function fake(){ const n = NAMES[Math.floor(Math.random()*NAMES.length)]; return { id: n, name: n, pic: '' }; }
+{
+  $('#demo').addEventListener('click', e => {
+    const d = e.target.dataset.d; if (!d) return;
+    const r = racers.filter(x => !x.bot); const u = r.length ? r[0|Math.random()*r.length] : fake();
+    const user = { id: u.id, name: u.name, pic: u.pic || '' };
+    if (d === 'chat') handle({ t: 'chat', u: fake(), text: 'eu' });
+    if (d === 'like') handle({ t: 'like', u: user, n: 5 });
+    if (d === 'rose') handle({ t: 'gift', u: user, name: 'Rosa', diamonds: 1, count: 1 });
+    if (d === 'rose5') handle({ t: 'gift', u: user, name: 'Rosa', diamonds: 1, count: 5 });
+    if (d === 'g10') handle({ t: 'gift', u: fake(), name: 'Bonequinho', diamonds: 10, count: 1 });
+    if (d === 'g99') handle({ t: 'gift', u: fake(), name: 'Presentão', diamonds: 99, count: 1 });
+  });
+}
+
+// ---------- início ----------
+const isLocal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && location.protocol === 'http:';
+try { $('#cfgUser').value = localStorage.getItem('corrida_user') || ''; $('#cfgKey').value = localStorage.getItem('corrida_key') || ''; } catch {}
+if (isLocal) { $('#cfgKey').parentElement.style.display = 'none'; }
+async function begin(demo){
+  $('#overlay').style.display = 'none';
+  SND.init(); $('#snd').style.display = 'flex';
+  try { await document.documentElement.requestFullscreen?.(); } catch {}
+  try { await navigator.wakeLock?.request('screen'); } catch {}
+  if (demo) $('#demo').style.display = 'flex';
+  startJoin(); requestAnimationFrame(t => { last = t; tick(t); });
+}
+$('#btnGo').onclick = () => {
+  const user = $('#cfgUser').value.trim().replace(/^@/, ''), key = $('#cfgKey').value.trim();
+  if (isLocal){ begin(false); connectLocal(); return; }
+  if (!user || !key){ $('#cfgUser').focus(); $('.small').textContent = '⚠️ Preencha o @ e a chave da API (pegue de graça em tik.tools).'; return; }
+  try { localStorage.setItem('corrida_user', user); localStorage.setItem('corrida_key', key); } catch {}
+  begin(false); connectCloud(user, key);
+};
+$('#btnDemo').onclick = () => begin(true);
+// iPhone pausa o som quando você sai do Safari: retoma ao voltar
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden){ SND.ctx?.resume?.(); navigator.wakeLock?.request('screen').catch(() => {}); }
+});
+$('#bMus').onclick = e => { e.stopPropagation(); SND.musicOn = !SND.musicOn; e.target.classList.toggle('off', !SND.musicOn); };
+$('#bFx').onclick = e => { e.stopPropagation(); SND.fxOn = !SND.fxOn; e.target.classList.toggle('off', !SND.fxOn); };
+renderChamps();
+banner.textContent = 'Preencha e toque em Começar';
+</script>
+</body>
+</html>
